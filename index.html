@@ -4,398 +4,501 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Village Rise: Lamar Style</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&display=swap');
-
-    :root {
-      --outline: #3b2416;
-      --gold-top: #ffd84d;
-      --gold-bot: #f59e0b;
-      --blue-top: #4ea8ff;
-      --blue-bot: #2563eb;
-      --cream: #fff5dc;
-    }
-
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Nunito', sans-serif; background: #87ceeb; color: var(--outline); touch-action: none; }
-    
-    /* --- НОВЫЕ ЭФФЕКТЫ ДЛЯ LAMAR STYLE --- */
-    .crit-flash {
-      position: absolute;
-      width: 100%; height: 100%;
-      background: rgba(255, 216, 77, 0.8);
-      z-index: 100;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.1s;
-    }
-    .crit-flash.active { opacity: 1; }
-    
-    .floating-boost {
-      position: absolute;
-      font-family: 'Fredoka', sans-serif;
-      font-weight: 900;
-      font-size: 24px;
-      color: #fff;
-      text-shadow: 0 2px 0 #000;
-      pointer-events: auto;
-      cursor: pointer;
-      animation: floatUp 2s ease-in-out infinite alternate;
-      z-index: 50;
-    }
-    @keyframes floatUp { from { transform: translateY(0); } to { transform: translateY(-20px); } }
-
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: Arial, sans-serif; background: #87ceeb; touch-action: none; }
     #sceneContainer { position: fixed; inset: 0; z-index: 1; }
-    #sceneContainer canvas { display: block; width: 100%; height: 100%; }
-    #floatingLayer, #plotBadgesLayer { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
-    
-    /* --- СУЩЕСТВУЮЩИЕ СТИЛИ (ОСТАВЛЕНЫ БЕЗ ИЗМЕНЕНИЙ ДЛЯ СОВМЕСТИМОСТИ) --- */
-    .plot-badge { position: absolute; transform: translate(-50%, -100%); background: rgba(59, 36, 22, 0.88); color: #fff5dc; border: 2px solid #24140a; border-radius: 10px; padding: 2px 7px; font-size: 10px; font-weight: 900; white-space: nowrap; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+    #sceneContainer canvas { display: block; }
+    #floatingLayer { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+    .crit-flash { position: fixed; inset: 0; background: rgba(255, 216, 77, 0.55); z-index: 90; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+    .crit-flash.active { opacity: 1; }
+
     .top-hud { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 25; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
-    .hud-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-    .village-pill, .fame-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; background: rgba(59, 36, 22, 0.88); color: #fff3d1; border: 2px solid #24140a; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; box-shadow: 0 3px 0 rgba(20, 10, 4, 0.45); }
-    .fame-pill { background: rgba(120, 53, 15, 0.92); color: #fde68a; }
-    .icon-btn-group { pointer-events: auto; display: flex; gap: 6px; }
-    .round-btn { width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid var(--outline); background: var(--cream); color: var(--outline); font-size: 15px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 3px 0 var(--outline); cursor: pointer; transition: transform 0.08s ease; }
-    .round-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--outline); }
     .res-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-    .res-capsule { pointer-events: auto; display: flex; align-items: center; gap: 7px; background: rgba(58, 79, 35, 0.92); border: 2.5px solid #253614; border-radius: 999px; padding: 4px 10px 4px 5px; box-shadow: 0 3px 0 rgba(20, 28, 10, 0.45); min-width: 0; }
-    .res-icon-badge { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--outline); display: grid; place-items: center; font-size: 14px; flex-shrink: 0; }
-    .res-gold-badge { background: linear-gradient(180deg, #ffe566, #f59e0b); }
-    .res-wood-badge { background: linear-gradient(180deg, #c68346, #8b4c1d); }
-    .res-stone-badge { background: linear-gradient(180deg, #cbd5e1, #64748b); }
+    .res-capsule { pointer-events: auto; display: flex; align-items: center; gap: 7px; background: rgba(58, 79, 35, 0.92); border: 2.5px solid #253614; border-radius: 999px; padding: 4px 10px; min-width: 0; }
     .res-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
-    .res-val { color: #ffffff; font-family: 'Fredoka', sans-serif; font-size: 14px; font-weight: 700; text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .res-rate { color: #c7f480; font-size: 10px; font-weight: 800; white-space: nowrap; }
-    .kurazh-bar-wrap { pointer-events: auto; background: rgba(36, 20, 10, 0.82); border: 2px solid var(--outline); border-radius: 999px; padding: 3px 8px; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
-    .kurazh-label { font-size: 10px; font-weight: 900; color: #fde68a; white-space: nowrap; }
-    .kurazh-track { flex: 1; height: 8px; background: rgba(255, 245, 220, 0.18); border-radius: 999px; overflow: hidden; }
-    .kurazh-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #fb923c, #facc15); border-radius: 999px; transition: width 0.12s linear; }
-    .bottom-dock { position: fixed; bottom: 14px; left: 12px; right: 12px; z-index: 25; display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 7px; pointer-events: none; }
-    .dock-btn { pointer-events: auto; position: relative; border: 3px solid var(--outline); border-radius: 18px; padding: 8px 8px 7px; font-family: 'Fredoka', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.2px; color: #ffffff; text-shadow: 0 2px 0 var(--outline), -1px -1px 0 var(--outline), 1px -1px 0 var(--outline), -1px 1px 0 var(--outline), 1px 1px 0 var(--outline); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: transform 0.08s ease; }
-    .dock-btn:active { transform: translateY(3px); }
-    .btn-build { background: linear-gradient(180deg, var(--gold-top) 0%, var(--gold-bot) 100%); box-shadow: 0 5px 0 var(--outline); }
-    .btn-market { background: linear-gradient(180deg, var(--blue-top) 0%, var(--blue-bot) 100%); box-shadow: 0 5px 0 var(--outline); }
-    .btn-fair { background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%); box-shadow: 0 5px 0 var(--outline); }
-    .btn-afk { background: linear-gradient(180deg, #fff5dc 0%, #ead29e 100%); color: var(--outline) !important; text-shadow: none !important; padding: 8px 10px; box-shadow: 0 5px 0 var(--outline); font-size: 11px; }
-    .notif-dot { position: absolute; top: -6px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: #ef4444; border: 2.5px solid var(--outline); display: none; }
-    .notif-dot.show { display: block; }
-    .drawer-backdrop { position: fixed; inset: 0; background: rgba(24, 14, 7, 0.52); z-index: 45; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+    .res-val { color: #fff; font-size: 15px; font-weight: 900; text-shadow: 0 1.5px 0 rgba(0,0,0,0.55); }
+    .res-rate { color: #c7f480; font-size: 10px; font-weight: 800; }
+    .boost-pill { align-self: center; pointer-events: auto; background: rgba(120, 53, 15, 0.92); color: #fde68a; border: 2px solid #24140a; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 900; display: none; }
+    .boost-pill.show { display: inline-block; }
+
+    .kurazh-bar-wrap { background: rgba(36, 20, 10, 0.82); border: 2px solid #3b2416; border-radius: 999px; padding: 3px 10px; display: flex; align-items: center; gap: 8px; }
+    .kurazh-label { font-size: 11px; font-weight: 900; color: #fde68a; white-space: nowrap; }
+    .kurazh-track { flex: 1; height: 9px; background: rgba(255,245,220,0.18); border-radius: 999px; overflow: hidden; }
+    .kurazh-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #fb923c, #facc15); border-radius: 999px; transition: width 0.1s linear; }
+
+    .bottom-dock { position: fixed; bottom: 14px; left: 12px; right: 12px; z-index: 25; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+    .dock-btn { border: 3px solid #3b2416; border-radius: 18px; padding: 12px 8px; font-size: 14px; font-weight: 900; color: #fff; text-shadow: 0 2px 0 #3b2416; cursor: pointer; }
+    .btn-build { background: linear-gradient(180deg, #ffd84d, #f59e0b); box-shadow: 0 5px 0 #3b2416; }
+    .btn-market { background: linear-gradient(180deg, #4ea8ff, #2563eb); box-shadow: 0 5px 0 #3b2416; }
+    .btn-fair { background: linear-gradient(180deg, #fb923c, #ea580c); box-shadow: 0 5px 0 #3b2416; }
+    .dock-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #3b2416 !important; }
+
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(24,14,7,0.52); z-index: 45; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
     .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
-    .drawer-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 78vh; background: var(--cream); border-top: 4px solid var(--outline); border-radius: 26px 26px 0 0; z-index: 50; transform: translateY(105%); transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1); display: flex; flex-direction: column; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.3); }
+    .drawer-sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 65vh; background: #fff5dc; border-top: 4px solid #3b2416; border-radius: 26px 26px 0 0; z-index: 50; transform: translateY(105%); transition: transform 0.25s; display: flex; flex-direction: column; }
     .drawer-sheet.open { transform: translateY(0); }
-    .drawer-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 10px; border-bottom: 2.5px solid rgba(59, 36, 22, 0.16); }
-    .drawer-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .tab-pill { border: 2.5px solid var(--outline); border-radius: 12px; padding: 6px 10px; font-weight: 900; font-size: 12px; background: #f3dfb6; color: var(--outline); cursor: pointer; }
-    .tab-pill.active { background: linear-gradient(180deg, #ffd84d, #f59e0b); box-shadow: 0 3px 0 var(--outline); }
-    .close-drawer-btn { width: 34px; height: 34px; border-radius: 10px; border: 2.5px solid var(--outline); background: #fca5a5; color: var(--outline); font-weight: 900; font-size: 16px; cursor: pointer; box-shadow: 0 3px 0 var(--outline); }
+    .drawer-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 10px; border-bottom: 2.5px solid rgba(59,36,22,0.16); }
+    .drawer-tabs { display: flex; gap: 6px; }
+    .tab-pill { border: 2.5px solid #3b2416; border-radius: 12px; padding: 6px 12px; font-weight: 900; font-size: 12px; background: #f3dfb6; color: #3b2416; cursor: pointer; }
+    .tab-pill.active { background: linear-gradient(180deg, #ffd84d, #f59e0b); }
+    .close-drawer-btn { width: 34px; height: 34px; border-radius: 10px; border: 2.5px solid #3b2416; background: #fca5a5; color: #3b2416; font-weight: 900; font-size: 16px; cursor: pointer; }
     .drawer-body { padding: 12px 14px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .card-item { background: #ffffff; border: 2.5px solid var(--outline); border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 3px 0 rgba(59, 36, 22, 0.22); }
-    .card-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-    .card-emoji { width: 42px; height: 42px; border-radius: 12px; border: 2px solid var(--outline); background: #fef3c7; display: grid; place-items: center; font-size: 22px; flex-shrink: 0; }
-    .card-title { font-weight: 900; font-size: 14px; line-height: 1.2; }
-    .card-lvl { font-size: 11px; font-weight: 800; color: #78350f; background: #fde68a; border: 1.5px solid var(--outline); border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
-    .card-desc { font-size: 12px; font-weight: 700; color: #5c3d28; margin-top: 2px; }
-    .cost-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-    .cost-chip { font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 8px; border: 1.5px solid var(--outline); }
-    .cost-ok { background: #dcfce7; color: #14532d; }
-    .cost-no { background: #fee2e2; color: #7f1d1d; }
-    .buy-btn { border: 2.5px solid var(--outline); border-radius: 13px; padding: 8px 12px; font-family: 'Fredoka', sans-serif; font-size: 13px; font-weight: 700; color: #ffffff; text-shadow: 0 1.5px 0 var(--outline); background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%); box-shadow: 0 3px 0 var(--outline); cursor: pointer; flex-shrink: 0; }
-    .buy-btn:disabled { opacity: 0.48; cursor: not-allowed; box-shadow: none; }
+    .card-item { background: #fff; border: 2.5px solid #3b2416; border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-title { font-weight: 900; font-size: 14px; }
+    .card-lvl { font-size: 11px; font-weight: 800; color: #78350f; background: #fde68a; border: 1.5px solid #3b2416; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+    .card-desc { font-size: 12px; font-weight: 700; color: #5c3d28; margin-top: 3px; }
+    .buy-btn { border: 2.5px solid #3b2416; border-radius: 13px; padding: 9px 14px; font-size: 13px; font-weight: 900; color: #fff; text-shadow: 0 1.5px 0 #3b2416; background: linear-gradient(180deg, #4ade80, #16a34a); box-shadow: 0 3px 0 #3b2416; cursor: pointer; flex-shrink: 0; }
+    .buy-btn:disabled { opacity: 0.45; box-shadow: none; }
     .market-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .market-box { background: #ffffff; border: 2.5px solid var(--outline); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 7px; box-shadow: 0 3px 0 rgba(59, 36, 22, 0.2); }
-    .market-btn { border: 2px solid var(--outline); border-radius: 10px; padding: 6px 8px; font-weight: 900; font-size: 12px; cursor: pointer; background: linear-gradient(180deg, #ffd84d, #f59e0b); color: var(--outline); box-shadow: 0 2px 0 var(--outline); }
-    .market-btn.buy-mat { background: linear-gradient(180deg, #93c5fd, #3b82f6); color: #ffffff; text-shadow: 0 1px 0 var(--outline); }
-    .market-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(20, 11, 5, 0.62); z-index: 60; display: none; align-items: center; justify-content: center; padding: 18px; }
-    .modal-backdrop.open { display: flex; }
-    .modal-card { width: 100%; max-width: 360px; background: var(--cream); border: 3.5px solid var(--outline); border-radius: 22px; padding: 16px; box-shadow: 0 7px 0 var(--outline); display: flex; flex-direction: column; gap: 10px; }
-    .modal-title { font-family: 'Fredoka', sans-serif; font-size: 18px; font-weight: 700; }
-    .modal-text { font-size: 13px; font-weight: 700; color: #523522; line-height: 1.35; }
-    .modal-rewards { display: flex; flex-wrap: wrap; gap: 6px; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-    .modal-btn { border: 2.5px solid var(--outline); border-radius: 12px; padding: 8px 14px; font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 3px 0 var(--outline); }
-    .modal-btn.cancel { background: #e5e7eb; color: var(--outline); }
-    .modal-btn.confirm { background: linear-gradient(180deg, #4ade80, #16a34a); color: #ffffff; text-shadow: 0 1px 0 var(--outline); }
-    .float-pop { position: absolute; transform: translate(-50%, -50%); font-family: 'Fredoka', sans-serif; font-size: 18px; font-weight: 700; color: #fffbeb; text-shadow: 0 2px 0 var(--outline), -1.5px -1.5px 0 var(--outline), 1.5px -1.5px 0 var(--outline), -1.5px 1.5px 0 var(--outline), 1.5px 1.5px 0 var(--outline); animation: popUp 0.85s ease-out forwards; white-space: nowrap; z-index: 60; }
-    @keyframes popUp { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.85); } 35% { opacity: 1; transform: translate(-50%, -50%) scale(1.16); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } }
-    .tap-ring { position: absolute; width: 24px; height: 24px; margin-left: -12px; margin-top: -12px; border-radius: 50%; border: 3px solid #fde047; box-shadow: 0 0 10px rgba(253, 224, 71, 0.85); animation: tapRingAnim 0.45s ease-out forwards; z-index: 55; }
-    @keyframes tapRingAnim { 0% { opacity: 0.95; transform: scale(0.45); } 100% { opacity: 0; transform: scale(2.2); } }
-    .hit-shard { position: absolute; font-size: 16px; line-height: 1; transform: translate(-50%, -50%); animation: shardFly 0.58s cubic-bezier(0.16, 0.85, 0.3, 1) forwards; z-index: 55; }
-    @keyframes shardFly { 0% { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) rotate(0deg) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.65); } }
-    .toast-msg { position: fixed; top: 132px; left: 50%; transform: translateX(-50%) translateY(-10px); background: rgba(59, 36, 22, 0.94); color: #fffbeb; border: 2px solid #fbbf24; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 800; z-index: 55; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; white-space: nowrap; }
+    .market-box { background: #fff; border: 2.5px solid #3b2416; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .market-btn { border: 2px solid #3b2416; border-radius: 10px; padding: 8px 6px; font-weight: 900; font-size: 12px; cursor: pointer; background: linear-gradient(180deg, #ffd84d, #f59e0b); color: #3b2416; }
+    .market-btn:disabled { opacity: 0.45; }
+
+    .float-pop { position: absolute; transform: translate(-50%, -50%); font-size: 19px; font-weight: 900; color: #fffbeb; text-shadow: 0 2px 0 #3b2416, -1.5px -1.5px 0 #3b2416, 1.5px -1.5px 0 #3b2416, -1.5px 1.5px 0 #3b2416, 1.5px 1.5px 0 #3b2416; animation: popUp 0.85s ease-out forwards; white-space: nowrap; z-index: 60; }
+    .float-pop.crit { color: #ffd84d; font-size: 26px; }
+    @keyframes popUp { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); } 35% { opacity: 1; transform: translate(-50%, -110%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -180%) scale(0.95); } }
+
+    .toast-msg { position: fixed; top: 120px; left: 50%; transform: translateX(-50%) translateY(-8px); background: rgba(59,36,22,0.94); color: #fffbeb; border: 2px solid #fbbf24; border-radius: 999px; padding: 6px 16px; font-size: 12px; font-weight: 800; z-index: 55; opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap; }
+    .toast-msg.show { opacity: 1; }
+    .hint { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; color: #244; font-weight: 900; font-size: 15px; text-align: center; pointer-events: none; }
   </style>
 </head>
 <body>
-
-  <!-- Эффект критической вспышки -->
-  <div id="critFlash" class="crit-flash"></div>
-
   <div id="sceneContainer"></div>
   <div id="floatingLayer"></div>
-  <div id="plotBadgesLayer"></div>
+  <div id="critFlash" class="crit-flash"></div>
+  <div id="toastMsg" class="toast-msg"></div>
+  <div class="hint">👆 Тапай по деревьям и камням!</div>
 
-  <!-- HUD -->
   <div class="top-hud">
-    <div class="hud-row-top">
-      <div class="village-pill">🏘 Деревня: <span id="village-level">1</span></div>
-      <div class="fame-pill">⭐ Слава: <span id="fame-val">0</span></div>
+    <div style="display:flex; justify-content:center;">
+      <div id="boostPill" class="boost-pill">🔥 ×2 АКТИВНО!</div>
     </div>
     <div class="res-bar">
-      <div class="res-capsule">
-        <div class="res-icon-badge res-wood-badge">🌲</div>
-        <div class="res-text"><span class="res-val" id="wood-val">0</span><span class="res-rate" id="wood-rate">+0/сек</span></div>
-      </div>
-      <div class="res-capsule">
-        <div class="res-icon-badge res-stone-badge">🪨</div>
-        <div class="res-text"><span class="res-val" id="stone-val">0</span><span class="res-rate" id="stone-rate">+0/сек</span></div>
-      </div>
-      <div class="res-capsule">
-        <div class="res-icon-badge res-gold-badge">💰</div>
-        <div class="res-text"><span class="res-val" id="gold-val">0</span><span class="res-rate" id="gold-rate">+0/сек</span></div>
-      </div>
+      <div class="res-capsule"><span>🪵</span><div class="res-text"><span class="res-val" id="woodVal">0</span><span class="res-rate" id="woodRate">+0/с</span></div></div>
+      <div class="res-capsule"><span>🪨</span><div class="res-text"><span class="res-val" id="stoneVal">0</span><span class="res-rate" id="stoneRate">+0/с</span></div></div>
+      <div class="res-capsule"><span>🪙</span><div class="res-text"><span class="res-val" id="goldVal">0</span><span class="res-rate" id="goldRate">+0/с</span></div></div>
     </div>
     <div class="kurazh-bar-wrap">
-      <div class="kurazh-label">🔥 Кураж ×<span id="combo-val">1</span></div>
-      <div class="kurazh-track"><div class="kurazh-fill" id="combo-fill"></div></div>
+      <span class="kurazh-label">🔥 КОМБО ×<span id="comboVal">1</span></span>
+      <div class="kurazh-track"><div class="kurazh-fill" id="comboFill"></div></div>
     </div>
   </div>
 
   <div class="bottom-dock">
-    <button class="dock-btn btn-build" onclick="openDrawer('build')">🏗 Стройка</button>
-    <button class="dock-btn btn-market" onclick="openDrawer('market')">💱 Рынок</button>
-    <button class="dock-btn btn-fair" onclick="openDrawer('fair')">🎪 Ярмарка</button>
-    <button class="dock-btn btn-afk">⏳ AFK</button>
+    <button class="dock-btn btn-build" id="btnBuild">🏗 Стройка</button>
+    <button class="dock-btn btn-market" id="btnMarket">⚖️ Рынок</button>
+    <button class="dock-btn btn-fair" id="btnFair">🎪 Бонус ×2</button>
   </div>
 
-  <!-- Drawers -->
-  <div class="drawer-backdrop" id="backdrop" onclick="closeDrawer()"></div>
-  <div class="drawer-sheet" id="drawer">
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <div id="drawerSheet" class="drawer-sheet">
     <div class="drawer-header">
       <div class="drawer-tabs">
-        <div class="tab-pill active" onclick="switchTab('build')">🏗 Стройка</div>
-        <div class="tab-pill" onclick="switchTab('market')">💱 Рынок</div>
-        <div class="tab-pill" onclick="switchTab('fair')">🎪 Ярмарка</div>
+        <div class="tab-pill" data-tab="build">🏗 Стройка</div>
+        <div class="tab-pill" data-tab="market">⚖️ Рынок</div>
       </div>
-      <button class="close-drawer-btn" onclick="closeDrawer()">✕</button>
+      <button class="close-drawer-btn" id="btnCloseDrawer">✕</button>
     </div>
-    <div class="drawer-body" id="drawer-body">
-      <!-- Content injected by JS -->
-    </div>
+    <div class="drawer-body" id="drawerBody"></div>
   </div>
 
-  <!-- Modal -->
-  <div class="modal-backdrop" id="modal-backdrop"></div>
-  <div class="modal-card" id="modal">
-    <div class="modal-title" id="modal-title">Поздравляем!</div>
-    <div class="modal-text" id="modal-text">Вы открыли новую зону!</div>
-    <div class="modal-rewards" id="modal-rewards"></div>
-    <div class="modal-actions">
-      <button class="modal-btn cancel" onclick="closeModal()">Закрыть</button>
-    </div>
-  </div>
-
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
-    // --- ИГРОВАЯ ЛОГИКА (ОБНОВЛЕННАЯ) ---
-    const state = {
-      wood: 0, stone: 0, gold: 0,
-      woodRate: 0, stoneRate: 0, goldRate: 0,
-      combo: 1, comboTimer: null, comboDuration: 1500,
-      lastTapTime: 0,
-      boosts: { x2: 0, critChance: 0.05, critMultiplier: 10 } // Шанс крита 5%
-    };
+    (function () {
+      const STORAGE_KEY = 'village_lamar_save_v1';
 
-    // Элементы DOM
-    const els = {
-      woodVal: document.getElementById('wood-val'),
-      stoneVal: document.getElementById('stone-val'),
-      goldVal: document.getElementById('gold-val'),
-      woodRate: document.getElementById('wood-rate'),
-      stoneRate: document.getElementById('stone-rate'),
-      goldRate: document.getElementById('gold-rate'),
-      comboVal: document.getElementById('combo-val'),
-      comboFill: document.getElementById('combo-fill'),
-      critFlash: document.getElementById('critFlash')
-    };
+      // ---------- СОСТОЯНИЕ ----------
+      const defaultState = {
+        wood: 10, stone: 5, gold: 20,
+        levels: { sawmill: 0, quarry: 0, market: 0, axe: 0, pickaxe: 0, houses: 0 }
+      };
+      let state = loadGame();
+      let combo = 1;
+      let lastTapTime = 0;
+      let boostLeft = 0;
 
-    // Обновление UI
-    function updateUI() {
-      els.woodVal.innerText = Math.floor(state.wood);
-      els.stoneVal.innerText = Math.floor(state.stone);
-      els.goldVal.innerText = Math.floor(state.gold);
-      
-      els.woodRate.innerText = `+\${state.woodRate.toFixed(1)}/сек`;
-      els.stoneRate.innerText = `+\${state.stoneRate.toFixed(1)}/сек`;
-      els.goldRate.innerText = `+\${state.goldRate.toFixed(1)}/сек`;
-
-      els.comboVal.innerText = state.combo;
-      // Визуализация комбо (заполнение полоски)
-      const percent = Math.min(100, state.combo * 10); 
-      els.comboFill.style.width = percent + '%';
-    }
-
-    // Логика тапа (Клик по объекту в сцене)
-    function onTap(resourceType, baseAmount) {
-      const now = Date.now();
-      const timeDiff = now - state.lastTapTime;
-      
-      // Проверка комбо
-      if (timeDiff < state.comboDuration) {
-        state.combo += 1;
-      } else {
-        state.combo = 1;
-      }
-      state.lastTapTime = now;
-
-      // Расчет ресурсов
-      let amount = baseAmount * state.combo;
-      
-      // Критический удар (5% шанс)
-      if (Math.random() < state.boosts.critChance) {
-        amount *= state.boosts.critMultiplier;
-        triggerCrit();
-      }
-
-      // Начисление
-      if (resourceType === 'wood') state.wood += amount;
-      if (resourceType === 'stone') state.stone += amount;
-      if (resourceType === 'gold') state.gold += amount;
-
-      updateUI();
-      spawnFloatingText(amount, resourceType);
-    }
-
-    // Эффекты
-    function triggerCrit() {
-      els.critFlash.classList.add('active');
-      setTimeout(() => els.critFlash.classList.remove('active'), 100);
-    }
-
-    function spawnFloatingText(amount, type) {
-      const el = document.createElement('div');
-      el.className = 'float-pop';
-      el.innerText = `+\${Math.floor(amount)}`;
-      // Позиция будет задана через JS при клике (упрощено для примера)
-      // В полной версии нужно брать координаты клика
-      document.body.appendChild(el);
-      setTimeout(() => el.remove(), 850);
-    }
-
-    // Пассивный доход
-    setInterval(() => {
-      state.wood += state.woodRate / 10;
-      state.stone += state.stoneRate / 10;
-      state.gold += state.goldRate / 10;
-      updateUI();
-    }, 100);
-
-    // --- THREE.JS СЦЕНА (Упрощенная заглушка для демонстрации) ---
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.getElementById('sceneContainer').appendChild(renderer.domElement);
-
-    // Свет
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-    scene.add(ambientLight);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    dirLight.position.set(5, 10, 7);
-    scene.add(dirLight);
-
-    // Пол
-    const floorGeo = new THREE.PlaneGeometry(20, 20);
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x8b5f38 });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
-
-    // Деревья (объекты для тапа)
-    const treeGeo = new THREE.ConeGeometry(1, 2, 32);
-    const treeMat = new THREE.MeshStandardMaterial({ color: 0x2e8b57 });
-    const trees = ;
-    for(let i=0; i<5; i++) {
-      const tree = new THREE.Mesh(treeGeo, treeMat);
-      tree.position.set((i-2)*3, 1, 0);
-      scene.add(tree);
-      trees.push(tree);
-      
-      // Обработка клика по дереву (Raycaster)
-      tree.userData.type = 'wood';
-      tree.userData.amount = 10;
-    }
-
-    // Raycaster для кликов
-    const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2();
-
-    function onMouseClick(event) {
-      event.preventDefault();
-      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-
-      raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(scene.children, true);
-
-      if (intersects.length > 0) {
-        const object = intersects.object;
-        if (object.userData && object.userData.type) {
-          onTap(object.userData.type, object.userData.amount);
-          
-          // Простая анимация тряски камеры при тапе
-          camera.position.x += (Math.random() - 0.5) * 0.1;
-          camera.position.y += (Math.random() - 0.5) * 0.1;
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(defaultState));
+          const parsed = JSON.parse(raw);
+          const s = JSON.parse(JSON.stringify(defaultState));
+          if (parsed && typeof parsed === 'object') {
+            if (Number.isFinite(parsed.wood)) s.wood = parsed.wood;
+            if (Number.isFinite(parsed.stone)) s.stone = parsed.stone;
+            if (Number.isFinite(parsed.gold)) s.gold = parsed.gold;
+            if (parsed.levels && typeof parsed.levels === 'object') {
+              for (const key in s.levels) {
+                if (Number.isFinite(parsed.levels[key])) s.levels[key] = parsed.levels[key];
+              }
+            }
+          }
+          return s;
+        } catch (e) {
+          return JSON.parse(JSON.stringify(defaultState));
         }
       }
-    }
 
-    window.addEventListener('click', onMouseClick);
-
-    // Анимация
-    function animate() {
-      requestAnimationFrame(animate);
-      
-      // Вращение деревьев для красоты
-      trees.forEach(t => t.rotation.y += 0.005);
-      
-      renderer.render(scene, camera);
-    }
-    animate();
-
-    // --- ИНТЕРФЕЙС (Drawer, Modal) ---
-    function openDrawer(tab) {
-      document.getElementById('backdrop').classList.add('open');
-      document.getElementById('drawer').classList.add('open');
-      switchTab(tab);
-    }
-    function closeDrawer() {
-      document.getElementById('backdrop').classList.remove('open');
-      document.getElementById('drawer').classList.remove('open');
-    }
-    function switchTab(tab) {
-      const tabs = document.querySelectorAll('.tab-pill');
-      const body = document.getElementById('drawer-body');
-      tabs.forEach(t => t.classList.remove('active'));
-      
-      if (tab === 'build') {
-        tabs.classList.add('active');
-        body.innerHTML = '<div class="card-item"><div class="card-left"><div class="card-emoji">🏠</div><div><div class="card-title">Дом основателя</div><div class="card-desc">Увеличивает лимит жителей</div></div></div><div class="cost-pills"><span class="cost-chip cost-ok">🌲 50</span><span class="cost-chip cost-ok">🪨 30</span></div><button class="buy-btn">Купить</button></div>';
-      } else if (tab === 'market') {
-        tabs.classList.add('active');
-        body.innerHTML = '<div class="market-grid"><div class="market-box"><div class="card-title">Продать дерево</div><div class="card-desc">10 дерева → 5 монет</div><button class="market-btn buy-mat">Продать</button></div><div class="market-box"><div class="card-title">Купить камень</div><div class="card-desc">5 монет → 10 камня</div><button class="market-btn">Купить</button></div></div>';
-      } else if (tab === 'fair') {
-        tabs.classList.add('active');
-        body.innerHTML = '<div class="card-item"><div class="card-left"><div class="card-emoji">🎪</div><div><div class="card-title">Ярмарочный бонус</div><div class="card-desc">×2 к доходу на 30 сек</div></div></div><div class="cost-pills"><span class="cost-chip cost-ok">💰 100</span></div><button class="buy-btn">Активировать</button></div>';
+      function saveGame() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       }
-    }
-    function closeModal() {
-      document.getElementById('modal-backdrop').style.display = 'none';
-    }
 
-    // Инициализация
-    updateUI();
+      // ---------- ФОРМУЛЫ ----------
+      function houseBonus() { return 1 + state.levels.houses * 0.12; }
+      function boostMult() { return boostLeft > 0 ? 2 : 1; }
+      function tapPower(kind) {
+        const lvl = kind === 'wood' ? state.levels.axe : state.levels.pickaxe;
+        return Math.max(1, Math.round((1 + lvl) * houseBonus() * boostMult()));
+      }
+      function rates() {
+        return {
+          wood: state.levels.sawmill * 0.8 * houseBonus() * boostMult(),
+          stone: state.levels.quarry * 0.6 * houseBonus() * boostMult(),
+          gold: state.levels.market * 0.5 * houseBonus() * boostMult()
+        };
+      }
+      function upgradeCost(key) {
+        const base = { sawmill: 20, quarry: 30, market: 40, axe: 15, pickaxe: 15, houses: 50 };
+        return Math.round(base[key] * Math.pow(1.5, state.levels[key]));
+      }
+
+      // ---------- ЭЛЕМЕНТЫ ----------
+      const els = {
+        woodVal: document.getElementById('woodVal'),
+        stoneVal: document.getElementById('stoneVal'),
+        goldVal: document.getElementById('goldVal'),
+        woodRate: document.getElementById('woodRate'),
+        stoneRate: document.getElementById('stoneRate'),
+        goldRate: document.getElementById('goldRate'),
+        comboVal: document.getElementById('comboVal'),
+        comboFill: document.getElementById('comboFill'),
+        critFlash: document.getElementById('critFlash'),
+        toast: document.getElementById('toastMsg'),
+        hint: document.querySelector('.hint'),
+        boostPill: document.getElementById('boostPill')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { els.toast.classList.remove('show'); }, 1800);
+      }
+
+      function updateUI() {
+        const r = rates();
+        els.woodVal.textContent = Math.floor(state.wood);
+        els.stoneVal.textContent = Math.floor(state.stone);
+        els.goldVal.textContent = Math.floor(state.gold);
+        els.woodRate.textContent = '+' + r.wood.toFixed(1) + '/с';
+        els.stoneRate.textContent = '+' + r.stone.toFixed(1) + '/с';
+        els.goldRate.textContent = '+' + r.gold.toFixed(1) + '/с';
+        els.comboVal.textContent = combo;
+        els.comboFill.style.width = Math.min(100, combo * 10) + '%';
+        if (boostLeft > 0) {
+          els.boostPill.classList.add('show');
+          els.boostPill.textContent = '🔥 ×2 АКТИВНО! (' + Math.ceil(boostLeft) + 'с)';
+        } else {
+          els.boostPill.classList.remove('show');
+        }
+      }
+
+      function spawnFloat(x, y, text, isCrit) {
+        const el = document.createElement('div');
+        el.className = 'float-pop' + (isCrit ? ' crit' : '');
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.textContent = text;
+        document.getElementById('floatingLayer').appendChild(el);
+        setTimeout(function () { el.remove(); }, 860);
+      }
+
+      function triggerCritFlash() {
+        els.critFlash.classList.add('active');
+        setTimeout(function () { els.critFlash.classList.remove('active'); }, 120);
+      }
+
+      // ---------- ЛОГИКА ТАПА (КРИТЫ + КОМБО) ----------
+      function processTap(kind, clientX, clientY) {
+        const now = Date.now();
+        if (now - lastTapTime < 1500) {
+          combo = Math.min(10, combo + 1);
+        } else {
+          combo = 1;
+        }
+        lastTapTime = now;
+
+        let amount = tapPower(kind) * combo;
+        let isCrit = Math.random() < 0.05;
+        if (isCrit) {
+          amount = amount * 10;
+          triggerCritFlash();
+        }
+
+        if (kind === 'wood') { state.wood += amount; } else { state.stone += amount; }
+
+        const icon = kind === 'wood' ? '🪵' : '🪨';
+        spawnFloat(clientX, clientY, (isCrit ? 'КРИТ! +' : '+') + amount + ' ' + icon, isCrit);
+        if (els.hint) { els.hint.style.display = 'none'; }
+        updateUI();
+        saveGame();
+      }
+
+      // ---------- 3D СЦЕНА ----------
+      let scene, camera, renderer, raycaster, pointer;
+      const tapTargets = [];
+      const animatedTrees = [];
+
+      function initScene() {
+        const container = document.getElementById('sceneContainer');
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+
+        camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, 7, 13);
+        camera.lookAt(0, 0, 0);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.appendChild(renderer.domElement);
+
+        raycaster = new THREE.Raycaster();
+        pointer = new THREE.Vector2();
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const sun = new THREE.DirectionalLight(0xfff7d6, 0.8);
+        sun.position.set(5, 12, 6);
+        scene.add(sun);
+
+        const floor = new THREE.Mesh(
+          new THREE.CylinderGeometry(9, 9.6, 0.6, 32),
+          new THREE.MeshLambertMaterial({ color: 0x76c947 })
+        );
+        floor.position.y = -0.3;
+        scene.add(floor);
+
+        function makeTree(x, z) {
+          const group = new THREE.Group();
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.2, 0.28, 1.0, 7),
+            new THREE.MeshLambertMaterial({ color: 0x7c4a21 })
+          );
+          trunk.position.y = 0.5;
+          group.add(trunk);
+          const crown1 = new THREE.Mesh(
+            new THREE.ConeGeometry(0.95, 1.5, 7),
+            new THREE.MeshLambertMaterial({ color: 0x379b36 })
+          );
+          crown1.position.y = 1.4;
+          group.add(crown1);
+          const crown2 = new THREE.Mesh(
+            new THREE.ConeGeometry(0.7, 1.2, 7),
+            new THREE.MeshLambertMaterial({ color: 0x4cb843 })
+          );
+          crown2.position.y = 2.15;
+          group.add(crown2);
+          group.position.set(x, 0, z);
+          group.userData = { tapType: 'wood' };
+          tapTargets.push(trunk, crown1, crown2);
+          trunk.userData = group.userData;
+          crown1.userData = group.userData;
+          crown2.userData = group.userData;
+          scene.add(group);
+          animatedTrees.push(group);
+          return group;
+        }
+
+        function makeRock(x, z) {
+          const rock = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.7, 0),
+            new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+          );
+          rock.position.set(x, 0.45, z);
+          rock.scale.set(1.2, 0.85, 1.05);
+          rock.userData = { tapType: 'stone' };
+          scene.add(rock);
+          tapTargets.push(rock);
+          return rock;
+        }
+
+        makeTree(-3, -2); makeTree(-5, 1); makeTree(-1.5, -4); makeTree(-6.5, -2.5);
+        makeTree(3, 2); makeTree(5, -1); makeTree(1.5, 4); makeTree(6.5, 2.5);
+        makeRock(-2, 3); makeRock(4, -4); makeRock(-5.5, 3.5); makeRock(2, -3);
+
+        renderer.domElement.addEventListener('pointerdown', function (e) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(tapTargets, false);
+          if (hits.length > 0) {
+            const kind = hits[0].object.userData.tapType;
+            processTap(kind, e.clientX, e.clientY);
+            const target = hits[0].object.parent && hits[0].object.parent.type === 'Group'
+              ? hits[0].object.parent
+              : hits[0].object;
+            target.scale.set(1.18, 1.18, 1.18);
+            setTimeout(function () { target.scale.set(1, 1, 1); }, 90);
+          }
+        });
+
+        window.addEventListener('resize', function () {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        function animate() {
+          requestAnimationFrame(animate);
+          const dt = Math.min(0.1, clock.getDelta());
+
+          const r = rates();
+          state.wood += r.wood * dt;
+          state.stone += r.stone * dt;
+          state.gold += r.gold * dt;
+
+          if (boostLeft > 0) {
+            boostLeft -= dt;
+            if (boostLeft <= 0) { boostLeft = 0; showToast('Бонус ×2 закончился'); }
+          }
+
+          if (Date.now() - lastTapTime > 1500 && combo > 1) { combo = 1; }
+
+          for (let i = 0; i < animatedTrees.length; i++) {
+            animatedTrees[i].rotation.y = Math.sin(clock.elapsedTime * 0.8 + i) * 0.06;
+          }
+
+          updateUI();
+          renderer.render(scene, camera);
+        }
+        animate();
+      }
+
+      // ---------- ПАНЕЛИ ----------
+      const drawerSheet = document.getElementById('drawerSheet');
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+      const drawerBody = document.getElementById('drawerBody');
+      let activeTab = 'build';
+
+      function openDrawer(tab) {
+        activeTab = tab;
+        renderDrawer();
+        drawerBackdrop.classList.add('open');
+        drawerSheet.classList.add('open');
+      }
+      function closeDrawer() {
+        drawerBackdrop.classList.remove('open');
+        drawerSheet.classList.remove('open');
+      }
+
+      const BUILD_ITEMS = [
+        { key: 'sawmill', icon: '🪚', name: 'Лесопилка', desc: 'Дерево капает само' },
+        { key: 'quarry', icon: '⛏️', name: 'Каменоломня', desc: 'Камень капает сам' },
+        { key: 'market', icon: '⚖️', name: 'Лавка', desc: 'Монеты капают сами' },
+        { key: 'axe', icon: '🪓', name: 'Топор', desc: '+1 дерево за тап' },
+        { key: 'pickaxe', icon: '⚒️', name: 'Кирка', desc: '+1 камень за тап' },
+        { key: 'houses', icon: '🏡', name: 'Дома жителей', desc: '+12% ко всей добыче' }
+      ];
+
+      function renderDrawer() {
+        document.querySelectorAll('.tab-pill').forEach(function (t) {
+          t.classList.toggle('active', t.dataset.tab === activeTab);
+        });
+        drawerBody.innerHTML = '';
+
+        if (activeTab === 'build') {
+          BUILD_ITEMS.forEach(function (item) {
+            const lvl = state.levels[item.key];
+            const cost = upgradeCost(item.key);
+            const affordable = state.gold >= cost;
+            const card = document.createElement('div');
+            card.className = 'card-item';
+            card.innerHTML =
+              '<div><div class="card-title">' + item.icon + ' ' + item.name +
+              '<span class="card-lvl">Ур. ' + lvl + '</span></div>' +
+              '<div class="card-desc">' + item.desc + '</div></div>';
+            const btn = document.createElement('button');
+            btn.className = 'buy-btn';
+            btn.textContent = lvl === 0 ? 'Построить (' + cost + ' 🪙)' : 'Улучшить (' + cost + ' 🪙)';
+            btn.disabled = !affordable;
+            btn.addEventListener('click', function () {
+              if (state.gold < cost) return;
+              state.gold -= cost;
+              state.levels[item.key] += 1;
+              showToast(item.icon + ' ' + item.name + ' — Ур. ' + state.levels[item.key]);
+              updateUI();
+              renderDrawer();
+              saveGame();
+            });
+            card.appendChild(btn);
+            drawerBody.appendChild(card);
+          });
+        } else {
+          const grid = document.createElement('div');
+          grid.className = 'market-grid';
+          const woodBox = document.createElement('div');
+          woodBox.className = 'market-box';
+          woodBox.innerHTML = '<div class="card-title">🪵 Дерево</div>';
+          const sellW = document.createElement('button');
+          sellW.className = 'market-btn';
+          sellW.textContent = 'Продать 10 → +5 🪙';
+          sellW.disabled = Math.floor(state.wood) < 10;
+          sellW.addEventListener('click', function () {
+            state.wood -= 10; state.gold += 5;
+            showToast('+5 🪙'); updateUI(); renderDrawer(); saveGame();
+          });
+          woodBox.appendChild(sellW);
+
+          const stoneBox = document.createElement('div');
+          stoneBox.className = 'market-box';
+          stoneBox.innerHTML = '<div class="card-title">🪨 Камень</div>';
+          const sellS = document.createElement('button');
+          sellS.className = 'market-btn';
+          sellS.textContent = 'Продать 10 → +5 🪙';
+          sellS.disabled = Math.floor(state.stone) < 10;
+          sellS.addEventListener('click', function () {
+            state.stone -= 10; state.gold += 5;
+            showToast('+5 🪙'); updateUI(); renderDrawer(); saveGame();
+          });
+          stoneBox.appendChild(sellS);
+
+          grid.appendChild(woodBox);
+          grid.appendChild(stoneBox);
+          drawerBody.appendChild(grid);
+        }
+      }
+
+      document.getElementById('btnBuild').addEventListener('click', function () { openDrawer('build'); });
+      document.getElementById('btnMarket').addEventListener('click', function () { openDrawer('market'); });
+      document.getElementById('btnFair').addEventListener('click', function () {
+        if (boostLeft > 0) { showToast('Бонус уже активен!'); return; }
+        if (state.gold < 100) { showToast('Нужно 100 🪙 для бонуса ×2'); return; }
+        state.gold -= 100;
+        boostLeft = 30;
+        showToast('🔥 Бонус ×2 на 30 секунд!');
+        updateUI();
+        saveGame();
+      });
+      document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+      document.querySelectorAll('.tab-pill').forEach(function (t) {
+        t.addEventListener('click', function () {
+          activeTab = t.dataset.tab;
+          renderDrawer();
+        });
+      });
+
+      window.addEventListener('beforeunload', saveGame);
+      setInterval(saveGame, 10000);
+
+      initScene();
+      updateUI();
+    })();
   </script>
 </body>
 </html>
