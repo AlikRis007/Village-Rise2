@@ -61,7 +61,7 @@
 
     .toast-msg { position: fixed; top: 120px; left: 50%; transform: translateX(-50%) translateY(-8px); background: rgba(59,36,22,0.94); color: #fffbeb; border: 2px solid #fbbf24; border-radius: 999px; padding: 6px 16px; font-size: 12px; font-weight: 800; z-index: 55; opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap; }
     .toast-msg.show { opacity: 1; }
-    .hint { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20; color: #244; font-weight: 900; font-size: 15px; text-align: center; pointer-events: none; }
+    .hint { position: fixed; top: 46%; left: 50%; transform: translate(-50%, -50%); z-index: 20; color: #244; font-weight: 900; font-size: 15px; text-align: center; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -69,7 +69,7 @@
   <div id="floatingLayer"></div>
   <div id="critFlash" class="crit-flash"></div>
   <div id="toastMsg" class="toast-msg"></div>
-  <div class="hint">👆 Тапай по деревьям и камням!</div>
+  <div class="hint">👆 Тапай по деревьям и камням!<br>🤚 Свайп — крутить камеру, щипок — зум</div>
 
   <div class="top-hud">
     <div style="display:flex; justify-content:center;">
@@ -97,6 +97,7 @@
     <div class="drawer-header">
       <div class="drawer-tabs">
         <div class="tab-pill" data-tab="build">🏗 Стройка</div>
+        <div class="tab-pill" data-tab="tools">🪓 Инструменты</div>
         <div class="tab-pill" data-tab="market">⚖️ Рынок</div>
       </div>
       <button class="close-drawer-btn" id="btnCloseDrawer">✕</button>
@@ -107,12 +108,11 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
     (function () {
-      const STORAGE_KEY = 'village_lamar_save_v1';
+      const STORAGE_KEY = 'village_lamar_save_v2';
 
-      // ---------- СОСТОЯНИЕ ----------
       const defaultState = {
         wood: 10, stone: 5, gold: 20,
-        levels: { sawmill: 0, quarry: 0, market: 0, axe: 0, pickaxe: 0, houses: 0 }
+        levels: { sawmill: 0, quarry: 0, market: 0, houses: 0, axe: 0, pickaxe: 0 }
       };
       let state = loadGame();
       let combo = 1;
@@ -145,7 +145,6 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       }
 
-      // ---------- ФОРМУЛЫ ----------
       function houseBonus() { return 1 + state.levels.houses * 0.12; }
       function boostMult() { return boostLeft > 0 ? 2 : 1; }
       function tapPower(kind) {
@@ -160,11 +159,10 @@
         };
       }
       function upgradeCost(key) {
-        const base = { sawmill: 20, quarry: 30, market: 40, axe: 15, pickaxe: 15, houses: 50 };
+        const base = { sawmill: 20, quarry: 30, market: 40, houses: 50, axe: 15, pickaxe: 15 };
         return Math.round(base[key] * Math.pow(1.5, state.levels[key]));
       }
 
-      // ---------- ЭЛЕМЕНТЫ ----------
       const els = {
         woodVal: document.getElementById('woodVal'),
         stoneVal: document.getElementById('stoneVal'),
@@ -221,7 +219,6 @@
         setTimeout(function () { els.critFlash.classList.remove('active'); }, 120);
       }
 
-      // ---------- ЛОГИКА ТАПА (КРИТЫ + КОМБО) ----------
       function processTap(kind, clientX, clientY) {
         const now = Date.now();
         if (now - lastTapTime < 1500) {
@@ -232,14 +229,13 @@
         lastTapTime = now;
 
         let amount = tapPower(kind) * combo;
-        let isCrit = Math.random() < 0.05;
+        const isCrit = Math.random() < 0.05;
         if (isCrit) {
           amount = amount * 10;
           triggerCritFlash();
         }
 
         if (kind === 'wood') { state.wood += amount; } else { state.stone += amount; }
-
         const icon = kind === 'wood' ? '🪵' : '🪨';
         spawnFloat(clientX, clientY, (isCrit ? 'КРИТ! +' : '+') + amount + ' ' + icon, isCrit);
         if (els.hint) { els.hint.style.display = 'none'; }
@@ -251,6 +247,79 @@
       let scene, camera, renderer, raycaster, pointer;
       const tapTargets = [];
       const animatedTrees = [];
+      const buildingGroups = {};
+      let housesGroup = null;
+
+      function updateCamera() {
+        const cp = Math.max(0.25, Math.min(1.2, cameraPitch));
+        camera.position.set(
+          cameraTarget.x + Math.sin(cameraYaw) * Math.cos(cp) * cameraRadius,
+          cameraTarget.y + Math.sin(cp) * cameraRadius,
+          cameraTarget.z + Math.cos(cameraYaw) * Math.cos(cp) * cameraRadius
+        );
+        camera.lookAt(cameraTarget);
+      }
+
+      function buildSawmill(x, z) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.2), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
+        body.position.y = 0.45; g.add(body);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.7, 4), new THREE.MeshLambertMaterial({ color: 0x15803d }));
+        roof.rotation.y = Math.PI / 4; roof.position.y = 1.22; g.add(roof);
+        g.position.set(x, 0, z); g.visible = false; scene.add(g);
+        return g;
+      }
+
+      function buildQuarry(x, z) {
+        const g = new THREE.Group();
+        const pile = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), new THREE.MeshLambertMaterial({ color: 0x64748b }));
+        pile.position.y = 0.5; pile.scale.set(1.2, 0.8, 1.1); g.add(pile);
+        const stone2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+        stone2.position.set(0.7, 0.3, 0.4); g.add(stone2);
+        g.position.set(x, 0, z); g.visible = false; scene.add(g);
+        return g;
+      }
+
+      function buildMarket(x, z) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.1), new THREE.MeshLambertMaterial({ color: 0xfef3c7 }));
+        body.position.y = 0.4; g.add(body);
+        const awning = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 1.4), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
+        awning.position.y = 0.9; g.add(awning);
+        g.position.set(x, 0, z); g.visible = false; scene.add(g);
+        return g;
+      }
+
+      function makeSmallHouse(x, z) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.8), new THREE.MeshLambertMaterial({ color: 0xfffbeb }));
+        body.position.y = 0.35; g.add(body);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.55, 4), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
+        roof.rotation.y = Math.PI / 4; roof.position.y = 0.95; g.add(roof);
+        g.position.set(x, 0, z);
+        return g;
+      }
+
+      const HOUSE_SPOTS = [
+        { x: -2.6, z: -3.2 }, { x: -0.4, z: -3.7 }, { x: 1.8, z: -3.4 },
+        { x: -4.8, z: 0.4 }, { x: 4.6, z: 0.6 }, { x: 2.6, z: 3.8 },
+        { x: -2.6, z: 4.4 }, { x: -4.4, z: -2.2 }
+      ];
+
+      function syncBuildings() {
+        if (buildingGroups.sawmill) buildingGroups.sawmill.visible = state.levels.sawmill > 0;
+        if (buildingGroups.quarry) buildingGroups.quarry.visible = state.levels.quarry > 0;
+        if (buildingGroups.market) buildingGroups.market.visible = state.levels.market > 0;
+        if (housesGroup) {
+          while (housesGroup.children.length > 0) {
+            housesGroup.remove(housesGroup.children[0]);
+          }
+          const count = Math.min(state.levels.houses, HOUSE_SPOTS.length);
+          for (let i = 0; i < count; i++) {
+            housesGroup.add(makeSmallHouse(HOUSE_SPOTS[i].x, HOUSE_SPOTS[i].z));
+          }
+        }
+      }
 
       function initScene() {
         const container = document.getElementById('sceneContainer');
@@ -258,13 +327,16 @@
         scene.background = new THREE.Color(0x87ceeb);
 
         camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
-        camera.position.set(0, 7, 13);
-        camera.lookAt(0, 0, 0);
-
         renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         container.appendChild(renderer.domElement);
+
+        cameraTarget = new THREE.Vector3(0, 0, 0);
+        cameraYaw = 0;
+        cameraPitch = 0.55;
+        cameraRadius = 15;
+        updateCamera();
 
         raycaster = new THREE.Raycaster();
         pointer = new THREE.Vector2();
@@ -280,6 +352,13 @@
         );
         floor.position.y = -0.3;
         scene.add(floor);
+
+        const plaza = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.4, 2.6, 0.1, 24),
+          new THREE.MeshLambertMaterial({ color: 0xd6c7a1 })
+        );
+        plaza.position.y = 0.03;
+        scene.add(plaza);
 
         function makeTree(x, z) {
           const group = new THREE.Group();
@@ -302,14 +381,11 @@
           crown2.position.y = 2.15;
           group.add(crown2);
           group.position.set(x, 0, z);
-          group.userData = { tapType: 'wood' };
+          const tapData = { tapType: 'wood' };
+          trunk.userData = tapData; crown1.userData = tapData; crown2.userData = tapData;
           tapTargets.push(trunk, crown1, crown2);
-          trunk.userData = group.userData;
-          crown1.userData = group.userData;
-          crown2.userData = group.userData;
           scene.add(group);
           animatedTrees.push(group);
-          return group;
         }
 
         function makeRock(x, z) {
@@ -322,22 +398,57 @@
           rock.userData = { tapType: 'stone' };
           scene.add(rock);
           tapTargets.push(rock);
-          return rock;
         }
 
-        makeTree(-3, -2); makeTree(-5, 1); makeTree(-1.5, -4); makeTree(-6.5, -2.5);
+        makeTree(-3, -2); makeTree(-5, 1); makeTree(-2.2, -5.2); makeTree(-6.5, -2.5);
         makeTree(3, 2); makeTree(5, -1); makeTree(1.5, 4); makeTree(6.5, 2.5);
-        makeRock(-2, 3); makeRock(4, -4); makeRock(-5.5, 3.5); makeRock(2, -3);
+        makeTree(-5.8, 4.6);
+        makeRock(-2, 3); makeRock(4.6, -4.4); makeRock(-5.5, 3.5); makeRock(1.2, -4.8);
 
-        renderer.domElement.addEventListener('pointerdown', function (e) {
-          const rect = renderer.domElement.getBoundingClientRect();
+        buildingGroups.sawmill = buildSawmill(-4, 2.6);
+        buildingGroups.quarry = buildQuarry(4.2, -2.6);
+        buildingGroups.market = buildMarket(3.6, 3.0);
+        housesGroup = new THREE.Group();
+        scene.add(housesGroup);
+        syncBuildings();
+
+        // ---------- УПРАВЛЕНИЕ КАМЕРОЙ + ТАПЫ ----------
+        const dom = renderer.domElement;
+        let isDown = false, moved = false;
+        let startX = 0, startY = 0, lastX = 0, lastY = 0;
+        let pinchDist = 0, pinchRadius = 0;
+
+        dom.addEventListener('pointerdown', function (e) {
+          isDown = true; moved = false;
+          startX = lastX = e.clientX;
+          startY = lastY = e.clientY;
+        });
+
+        dom.addEventListener('pointermove', function (e) {
+          if (!isDown) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) moved = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          if (moved) {
+            cameraYaw -= dx * 0.006;
+            cameraPitch = Math.max(0.25, Math.min(1.2, cameraPitch + dy * 0.005));
+            updateCamera();
+          }
+        });
+
+        dom.addEventListener('pointerup', function (e) {
+          if (!isDown) return;
+          isDown = false;
+          if (moved) return;
+          const rect = dom.getBoundingClientRect();
           pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointer, camera);
           const hits = raycaster.intersectObjects(tapTargets, false);
           if (hits.length > 0) {
-            const kind = hits[0].object.userData.tapType;
-            processTap(kind, e.clientX, e.clientY);
+            processTap(hits[0].object.userData.tapType, e.clientX, e.clientY);
             const target = hits[0].object.parent && hits[0].object.parent.type === 'Group'
               ? hits[0].object.parent
               : hits[0].object;
@@ -345,6 +456,35 @@
             setTimeout(function () { target.scale.set(1, 1, 1); }, 90);
           }
         });
+
+        dom.addEventListener('pointercancel', function () { isDown = false; });
+
+        dom.addEventListener('touchstart', function (e) {
+          if (e.touches.length === 2) {
+            pinchDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            pinchRadius = cameraRadius;
+          }
+        }, { passive: true });
+
+        dom.addEventListener('touchmove', function (e) {
+          if (e.touches.length === 2 && pinchDist > 0) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            cameraRadius = Math.max(8, Math.min(28, pinchRadius * (pinchDist / dist)));
+            updateCamera();
+          }
+        }, { passive: true });
+
+        dom.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          cameraRadius = Math.max(8, Math.min(28, cameraRadius + e.deltaY * 0.012));
+          updateCamera();
+        }, { passive: false });
 
         window.addEventListener('resize', function () {
           camera.aspect = window.innerWidth / window.innerHeight;
@@ -385,6 +525,18 @@
       const drawerBody = document.getElementById('drawerBody');
       let activeTab = 'build';
 
+      const BUILD_ITEMS = [
+        { key: 'sawmill', icon: '🪚', name: 'Лесопилка', desc: 'Дерево капает само' },
+        { key: 'quarry', icon: '⛏️', name: 'Каменоломня', desc: 'Камень капает сам' },
+        { key: 'market', icon: '⚖️', name: 'Лавка', desc: 'Монеты капают сами' },
+        { key: 'houses', icon: '🏡', name: 'Дом жителей', desc: 'Появится на острове! +12% ко всей добыче' }
+      ];
+
+      const TOOL_ITEMS = [
+        { key: 'axe', icon: '🪓', name: 'Топор', desc: '+1 дерево за тап' },
+        { key: 'pickaxe', icon: '⚒️', name: 'Кирка', desc: '+1 камень за тап' }
+      ];
+
       function openDrawer(tab) {
         activeTab = tab;
         renderDrawer();
@@ -396,14 +548,33 @@
         drawerSheet.classList.remove('open');
       }
 
-      const BUILD_ITEMS = [
-        { key: 'sawmill', icon: '🪚', name: 'Лесопилка', desc: 'Дерево капает само' },
-        { key: 'quarry', icon: '⛏️', name: 'Каменоломня', desc: 'Камень капает сам' },
-        { key: 'market', icon: '⚖️', name: 'Лавка', desc: 'Монеты капают сами' },
-        { key: 'axe', icon: '🪓', name: 'Топор', desc: '+1 дерево за тап' },
-        { key: 'pickaxe', icon: '⚒️', name: 'Кирка', desc: '+1 камень за тап' },
-        { key: 'houses', icon: '🏡', name: 'Дома жителей', desc: '+12% ко всей добыче' }
-      ];
+      function makeCard(item) {
+        const lvl = state.levels[item.key];
+        const cost = upgradeCost(item.key);
+        const affordable = state.gold >= cost;
+        const card = document.createElement('div');
+        card.className = 'card-item';
+        card.innerHTML =
+          '<div><div class="card-title">' + item.icon + ' ' + item.name +
+          '<span class="card-lvl">Ур. ' + lvl + '</span></div>' +
+          '<div class="card-desc">' + item.desc + '</div></div>';
+        const btn = document.createElement('button');
+        btn.className = 'buy-btn';
+        btn.textContent = lvl === 0 ? 'Построить (' + cost + ' 🪙)' : 'Улучшить (' + cost + ' 🪙)';
+        btn.disabled = !affordable;
+        btn.addEventListener('click', function () {
+          if (state.gold < cost) return;
+          state.gold -= cost;
+          state.levels[item.key] += 1;
+          syncBuildings();
+          showToast(item.icon + ' ' + item.name + ' — Ур. ' + state.levels[item.key] + '!');
+          updateUI();
+          renderDrawer();
+          saveGame();
+        });
+        card.appendChild(btn);
+        return card;
+      }
 
       function renderDrawer() {
         document.querySelectorAll('.tab-pill').forEach(function (t) {
@@ -412,38 +583,16 @@
         drawerBody.innerHTML = '';
 
         if (activeTab === 'build') {
-          BUILD_ITEMS.forEach(function (item) {
-            const lvl = state.levels[item.key];
-            const cost = upgradeCost(item.key);
-            const affordable = state.gold >= cost;
-            const card = document.createElement('div');
-            card.className = 'card-item';
-            card.innerHTML =
-              '<div><div class="card-title">' + item.icon + ' ' + item.name +
-              '<span class="card-lvl">Ур. ' + lvl + '</span></div>' +
-              '<div class="card-desc">' + item.desc + '</div></div>';
-            const btn = document.createElement('button');
-            btn.className = 'buy-btn';
-            btn.textContent = lvl === 0 ? 'Построить (' + cost + ' 🪙)' : 'Улучшить (' + cost + ' 🪙)';
-            btn.disabled = !affordable;
-            btn.addEventListener('click', function () {
-              if (state.gold < cost) return;
-              state.gold -= cost;
-              state.levels[item.key] += 1;
-              showToast(item.icon + ' ' + item.name + ' — Ур. ' + state.levels[item.key]);
-              updateUI();
-              renderDrawer();
-              saveGame();
-            });
-            card.appendChild(btn);
-            drawerBody.appendChild(card);
-          });
+          BUILD_ITEMS.forEach(function (item) { drawerBody.appendChild(makeCard(item)); });
+        } else if (activeTab === 'tools') {
+          TOOL_ITEMS.forEach(function (item) { drawerBody.appendChild(makeCard(item)); });
         } else {
           const grid = document.createElement('div');
           grid.className = 'market-grid';
+
           const woodBox = document.createElement('div');
           woodBox.className = 'market-box';
-          woodBox.innerHTML = '<div class="card-title">🪵 Дерево</div>';
+          woodBox.innerHTML = '<div class="card-title">🪵 Дерево: ' + Math.floor(state.wood) + '</div>';
           const sellW = document.createElement('button');
           sellW.className = 'market-btn';
           sellW.textContent = 'Продать 10 → +5 🪙';
@@ -456,7 +605,7 @@
 
           const stoneBox = document.createElement('div');
           stoneBox.className = 'market-box';
-          stoneBox.innerHTML = '<div class="card-title">🪨 Камень</div>';
+          stoneBox.innerHTML = '<div class="card-title">🪨 Камень: ' + Math.floor(state.stone) + '</div>';
           const sellS = document.createElement('button');
           sellS.className = 'market-btn';
           sellS.textContent = 'Продать 10 → +5 🪙';
